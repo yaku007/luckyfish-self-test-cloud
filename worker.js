@@ -19,6 +19,37 @@ export default {
     if (url.pathname === "/health") {
       return json({ ok: true, service: "luckyfish-safe-self-test", mode: "safe-test-vectors" });
     }
+    // Database connectivity check is deliberately restricted to one published
+    // public test-vector address. It never accepts caller-supplied addresses.
+    if (url.pathname === "/api/test/database-check" && request.method === "POST") {
+      if (!env.ADDRESS_CHECK_API_URL) {
+        return json({ ok: false, connected: false, error: "ADDRESS_CHECK_API_URL is not configured." }, 503);
+      }
+      try {
+        const response = await fetch(env.ADDRESS_CHECK_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ addresses: ["1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH"] }),
+        });
+        if (!response.ok) {
+          return json({ ok: false, connected: false, error: "Database API returned HTTP " + response.status }, 502);
+        }
+        const result = await response.json();
+        if (!Array.isArray(result.matched)) {
+          return json({ ok: false, connected: false, error: "Unexpected database API response." }, 502);
+        }
+        return json({
+          ok: true,
+          connected: true,
+          test_vector: "public-scalar-1",
+          fixture_found: result.matched.includes("1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH"),
+          checked_count: 1,
+        });
+      } catch {
+        return json({ ok: false, connected: false, error: "Could not reach the database API." }, 502);
+      }
+    }
+
     if (!url.pathname.startsWith("/api/test/")) return json({ error: "Not found" }, 404);
     const id = env.TEST_STATE.idFromName("luckyfish-safe-self-test");
     return env.TEST_STATE.get(id).fetch(request);
