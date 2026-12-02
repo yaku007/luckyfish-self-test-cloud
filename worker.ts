@@ -17,13 +17,12 @@ export default {
     const url = new URL(request.url);
 
     try {
-      // ==========================================
-      // البحث الحقيقي (Plutus Brute Force)
-      // ==========================================
-      if (url.pathname === '/api/scan') {
-        const startHex = url.searchParams.get('start');
-        const endHex = url.searchParams.get('end');
-        const addressesStr = url.searchParams.get('addresses');
+      // 🛠️ كنستقبلو طلبات POST فـ /api/scan
+      if (url.pathname === '/api/scan' && request.method === 'POST') {
+        const body: any = await request.json();
+        const startHex = body.start;
+        const endHex = body.end;
+        const addressesStr = body.addresses;
 
         if (!startHex || !endHex || !addressesStr) {
           return new Response(JSON.stringify({ 
@@ -35,20 +34,19 @@ export default {
           });
         }
 
-        // تحويل العناوين لـ Set
-        const addresses = new Set(addressesStr.split(','));
+        const addresses = new Set(addressesStr);
 
-        // تشغيل الكود الحقيقي
+        // تشغيل البحث
         const match = await runPlutus({
           startHex,
           endHex,
           addresses,
-          yieldEvery: 5000, // إعطاء فرصة للـ CPU
+          yieldEvery: 2000, 
         });
 
         return new Response(JSON.stringify({
           success: true,
-          match: match || null, // النتيجة (الـ Address + Private Key)
+          match: match || null,
         }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
