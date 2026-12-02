@@ -87,7 +87,7 @@ export class TestState {
         await this.addLog(state, "Safe self-test started.");
         await this.addLog(state, "Mode: fixed public SHA-256 test vectors only; no wallet scanning or private-key search.");
         await this.ctx.storage.put("state", state);
-        await this.ctx.storage.setAlarm(Date.now() + 1000);
+        await this.ctx.storage.setAlarm(Date.now() + 5000);
       }
       return json({ ok: true, running: true, message: "Safe self-test started." });
     }
@@ -103,14 +103,43 @@ export class TestState {
     }
 
     if (url.pathname === "/api/test/stream" && request.method === "GET") {
-      const after = Number(url.searchParams.get("after") || 0);
-      const state = await this.readState();
-      const events = state.logs.filter((entry) => entry.id > after);
-      const body = [
-        ...events.map((entry) => "data: " + JSON.stringify(entry) + "\n\n"),
-        ": connected\n\n",
-      ].join("");
-      return new Response(body, {
+      let lastId = Number(request.headers.get("Last-Event-ID") || url.searchParams.get("after") || 0);
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        start: (controller) => {
+          let closed = false;
+          const send = (value) => {
+            if (!closed) controller.enqueue(encoder.encode(value));
+          };
+          const run = async () => {
+            const started = Date.now();
+            send(": connected\\n\\n");
+            while (!closed && Date.now() - started < 45000) {
+              const state = await this.readState();
+              for (const entry of state.logs) {
+                if (entry.id > lastId) {
+                  send("id: " + entry.id + "\\ndata: " + JSON.stringify(entry) + "\\n\\n");
+                  lastId = entry.id;
+                }
+              }
+              send(": keep-alive\\n\\n");
+              await new Promise((resolve) => setTimeout(resolve, 3000));
+            }
+            if (!closed) {
+              closed = true;
+              controller.close();
+            }
+          };
+          run().catch(() => {
+            if (!closed) {
+              closed = true;
+              controller.close();
+            }
+          });
+        },
+        cancel: () => {},
+      });
+      return new Response(stream, {
         headers: {
           ...corsHeaders,
           "Content-Type": "text/event-stream; charset=utf-8",
@@ -143,6 +172,6 @@ export class TestState {
     }
 
     await this.ctx.storage.put("state", state);
-    if (state.running) await this.ctx.storage.setAlarm(Date.now() + 1000);
+    if (state.running) await this.ctx.storage.setAlarm(Date.now() + 5000);
   }
 }
