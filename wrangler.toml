@@ -1,4 +1,4 @@
-name = "luckyfish-self-test"
+name = "luckyfish-self-test-cloud"
 main = "worker.js"
 compatibility_date = "2026-12-02"
 
