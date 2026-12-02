@@ -1,5 +1,5 @@
 name = "luckyfish-self-test-cloud"
-main = "worker.js"
+main = "worker.ts"
 compatibility_date = "2026-12-02"
 
 [[durable_objects.bindings]]
