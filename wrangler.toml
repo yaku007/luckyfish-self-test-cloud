@@ -1,6 +1,6 @@
 name = "luckyfish-self-test-cloud"
 main = "worker.ts"
-compatibility_date = "2024-01-01"
+compatibility_date = "2026-12-02" # 👈 بدل هاد التاريخ
 
 [build]
 command = "npm install"
