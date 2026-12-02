@@ -4,12 +4,3 @@ compatibility_date = "2026-12-02"
 
 [build]
 command = "npm install"
-
-# احذف أي قسم يخص durable_objects
-# [durable_objects]
-# bindings = [...]
-
-# أضف هذا القسم الجديد لحذف الكلاس القديم
-[[migrations]]
-tag = "v1"
-deleted_classes = ["TestState"]
